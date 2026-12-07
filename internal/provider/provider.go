@@ -145,8 +145,9 @@ func (p *gyroProvider) Resources(_ context.Context) []func() resource.Resource {
 		newContainerVPCResource,                                                   // VPC V2, API 2.34.0 (v0.32.0)
 		newServerPublicIPResource,                                                 // v0.33.0
 		newServerAddonResource, newServerAgentResource, newRegistryPolicyResource, // #3462 tur 1, v0.37.0
-		newSnapScheduleResource, // #3462 madde 10, v0.38.0
-		newBackupSpaceResource}  // API 2.44.0, v0.40.0
+		newSnapScheduleResource,       // #3462 madde 10, v0.38.0
+		newBackupSpaceResource,        // API 2.44.0, v0.40.0
+		newServiceExternalRefResource} // API 2.48.0, v0.43.0
 }
 
 func (p *gyroProvider) DataSources(_ context.Context) []func() datasource.DataSource {
@@ -155,5 +156,6 @@ func (p *gyroProvider) DataSources(_ context.Context) []func() datasource.DataSo
 		newAccountLimitsDataSource,                         // API 2.26.0
 		newContainerEnvironmentDataSource,                  // API 2.27.0
 		newVPCDataSource,                                   // API 2.29.0
-		newBackupSpaceDataSource, newBackupPlansDataSource} // API 2.44.0
+		newBackupSpaceDataSource, newBackupPlansDataSource, // API 2.44.0
+		newExternalRefDataSource} // API 2.48.0
 }

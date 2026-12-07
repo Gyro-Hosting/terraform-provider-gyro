@@ -6,7 +6,8 @@ resource "gyro_server" "web" {
   hostname      = "web-1.example.com"
   ssh_key_ids   = [tonumber(gyro_ssh_key.laptop.id)]
   power_state   = "running"
-  confirm_order = true # creating a server is a paid order from your account balance
+  external_ref  = "gyro-proje-web-1" # optional: your own unique reference (e.g. your CRM / order id)
+  confirm_order = true               # creating a server is a paid order from your account balance
 }
 
 # ... or by product id from the catalog, e.g. the first product in stock in Helsinki.

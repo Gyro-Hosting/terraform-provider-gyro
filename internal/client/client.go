@@ -329,22 +329,24 @@ type Server struct {
 	DueDate      *string `json:"due_date"`
 	Cancellation *string `json:"cancellation"`
 	Live         *Live   `json:"live,omitempty"`
+	ExternalRef  *string `json:"external_ref"` // API 2.48.0; nil = none
 }
 
 type CreateServerRequest struct {
-	ProductID  int64   `json:"product_id,omitempty"`
-	Plan       string  `json:"plan,omitempty"`
-	Region     string  `json:"region,omitempty"`
-	ServerType string  `json:"server_type,omitempty"` // deprecated alias of Plan
-	Location   string  `json:"location,omitempty"`    // deprecated alias of Region
-	Cycle      string  `json:"cycle,omitempty"`
-	Image      string  `json:"image,omitempty"`
-	SSHKeys    []int64 `json:"ssh_keys,omitempty"`
-	Hostname   string  `json:"hostname,omitempty"`
-	UserData   string  `json:"user_data,omitempty"`
-	DryRun     bool    `json:"dry_run,omitempty"`
-	Confirm    bool    `json:"confirm,omitempty"`
-	ProjectID  int64   `json:"project_id,omitempty"` // API 2.18.0; 0 = default project
+	ProductID   int64   `json:"product_id,omitempty"`
+	Plan        string  `json:"plan,omitempty"`
+	Region      string  `json:"region,omitempty"`
+	ServerType  string  `json:"server_type,omitempty"` // deprecated alias of Plan
+	Location    string  `json:"location,omitempty"`    // deprecated alias of Region
+	Cycle       string  `json:"cycle,omitempty"`
+	Image       string  `json:"image,omitempty"`
+	SSHKeys     []int64 `json:"ssh_keys,omitempty"`
+	Hostname    string  `json:"hostname,omitempty"`
+	UserData    string  `json:"user_data,omitempty"`
+	DryRun      bool    `json:"dry_run,omitempty"`
+	Confirm     bool    `json:"confirm,omitempty"`
+	ProjectID   int64   `json:"project_id,omitempty"`   // API 2.18.0; 0 = default project
+	ExternalRef string  `json:"external_ref,omitempty"` // API 2.48.0; "" = not sent
 }
 
 type Quote struct {

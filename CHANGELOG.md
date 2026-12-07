@@ -1,3 +1,24 @@
+## 0.43.0 (2026-12-07)
+
+FEATURES:
+* **external_ref** (Gyro Public API 2.48.0): your own unique reference on a service, e.g. a CRM or order id (1-128 characters of
+  A-Z a-z 0-9 . _ : -, unique per account, case-sensitive; `.` and `..` alone are refused).
+  * `gyro_server.external_ref` (optional): sent with the order, so an already used reference fails with 409 `external_ref_exists`
+    before anything is charged. Changing it is applied in place, `""` deletes it, leaving it out keeps whatever the server has.
+  * **New resource `gyro_service_external_ref`**: the reference on any existing service with a service id (Object / Protected Storage,
+    container environment, backup space, load balancer, ...). Destroying it deletes only the reference; the service stays.
+  * **New data source `gyro_external_ref`**: the service that has a reference (`service_id`, `type`, `status`, `product_line`).
+  * Import with `ref/<external_ref>` as well as the numeric id: `terraform import gyro_server.web ref/gyro-proje-web-1`,
+    `terraform import gyro_service_external_ref.x ref/gyro-proje-s3-1`. `gyro_server` refuses a reference that belongs to
+    something other than a cloud server, with a clear error.
+
+NOTES:
+* Manage the reference of a server in one place only: either `gyro_server.external_ref` or a `gyro_service_external_ref` on that
+  server, never both (they would overwrite each other on every apply).
+* A reference with `:` is looked up with the `GET /cloud/services?external_ref=` filter (same result as `GET /cloud/external-refs/{ref}`).
+* Documentation: destroying a `gyro_server` / `gyro_load_balancer` deletes it at once (no grace period); `gyro_container_image.tag`
+  default for a digest source.
+
 ## 0.42.0 (2026-11-26)
 
 ENHANCEMENTS:

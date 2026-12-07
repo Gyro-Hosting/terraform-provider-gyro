@@ -21,7 +21,8 @@ resource "gyro_server" "web" {
   hostname      = "web-1.example.com"
   ssh_key_ids   = [tonumber(gyro_ssh_key.laptop.id)]
   power_state   = "running"
-  confirm_order = true # creating a server is a paid order from your account balance
+  external_ref  = "gyro-proje-web-1" # optional: your own unique reference (e.g. your CRM / order id)
+  confirm_order = true               # creating a server is a paid order from your account balance
 }
 
 # ... or by product id from the catalog, e.g. the first product in stock in Helsinki.
@@ -54,6 +55,7 @@ output "web_ipv4" {
 - `auto_renew` (Boolean) Renew automatically from the account's payment source.
 - `cycle` (String) Billing cycle: monthly (default), quarterly, semiannually, annually (Turkey VDS plans: monthly, semiannually, annually, biennially; the API answers 422 `cycle_invalid` with the allowed list). Ignored for prepaid products (billed hourly from the account balance, e.g. the Gyro Cloud Istanbul plans in tr-ist-1).
 - `delete_immediately` (Boolean) destroy cancels at once (default; billing stops, server and its disks wiped at once, no grace period; prepaid servers always cancel at once). false = file a cancellation request instead.
+- `external_ref` (String) Your own unique reference for this server (API 2.48.0): 1-128 characters of A-Z a-z 0-9 . _ : - , unique per account, case-sensitive. Sent with the order (409 external_ref_exists before anything is charged when it is already used). Changing it is applied in place; "" deletes the reference; leaving it out keeps whatever the service has. Import with ref/<external_ref> also works. Do not also put a gyro_service_external_ref on this server: the two would overwrite each other on every apply.
 - `hostname` (String) Host name. Changes are applied in place (must be a FQDN when renaming).
 - `location` (String, Deprecated) Deprecated: legacy location code, kept so existing configurations and state keep working. Use region.
 - `plan` (String) Plan name from gyro_products, e.g. standart-2-4. Use together with region. Changing it here REPLACES the server (a new server; the old one and its data are deleted). To keep the data, change the plan in place first (`gyro service resize <id> --plan ...` / POST /cloud/services/{id}/resize: tr-ist-1 keeps the disk and all data, the disk only grows, the server restarts only when needed - about 12 s), then set the new plan here; Terraform then sees no change.
@@ -87,4 +89,7 @@ The [`terraform import` command](https://developer.hashicorp.com/terraform/cli/c
 ```shell
 # Import by server id (the service id shown in the client area)
 terraform import gyro_server.web 47466
+
+# ... or by your own reference (external_ref) on the server
+terraform import gyro_server.web ref/gyro-proje-web-1
 ```

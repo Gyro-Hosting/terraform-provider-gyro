@@ -7,6 +7,7 @@ import (
 
 	"github.com/Gyro-Hosting/terraform-provider-gyro/internal/client"
 	"github.com/hashicorp/terraform-plugin-framework-validators/stringvalidator"
+	"github.com/hashicorp/terraform-plugin-framework/diag"
 	"github.com/hashicorp/terraform-plugin-framework/path"
 	"github.com/hashicorp/terraform-plugin-framework/resource"
 	"github.com/hashicorp/terraform-plugin-framework/resource/schema"
@@ -55,6 +56,7 @@ type serverModel struct {
 	DueDate      types.String  `tfsdk:"due_date"`
 	Immediate    types.Bool    `tfsdk:"delete_immediately"`
 	ProjectID    types.Int64   `tfsdk:"project_id"`
+	ExternalRef  types.String  `tfsdk:"external_ref"`
 }
 
 func (r *serverResource) Metadata(_ context.Context, req resource.MetadataRequest, resp *resource.MetadataResponse) {
@@ -116,6 +118,13 @@ func (r *serverResource) Schema(_ context.Context, _ resource.SchemaRequest, res
 			"currency":     str("Price currency."),
 			"due_date":     schema.StringAttribute{Computed: true},
 			"project_id":   projectIDSchema("server"),
+			"external_ref": schema.StringAttribute{Optional: true, Computed: true,
+				Description: "Your own unique reference for this server (API 2.48.0): 1-128 characters of A-Z a-z 0-9 . _ : - , unique per account, case-sensitive. " +
+					"Sent with the order (409 external_ref_exists before anything is charged when it is already used). Changing it is applied in place; " +
+					"\"\" deletes the reference; leaving it out keeps whatever the service has. Import with ref/<external_ref> also works. " +
+					"Do not also put a gyro_service_external_ref on this server: the two would overwrite each other on every apply.",
+				Validators:    []validator.String{stringvalidator.Any(stringvalidator.RegexMatches(client.ExternalRefPattern, "must be 1-128 characters of A-Z a-z 0-9 . _ : -"), stringvalidator.OneOf("")), stringvalidator.NoneOf(".", "..")},
+				PlanModifiers: []planmodifier.String{stringplanmodifier.UseStateForUnknown()}},
 			"delete_immediately": schema.BoolAttribute{Optional: true, Computed: true, Default: booldefault.StaticBool(true),
 				Description: "destroy cancels at once (default; billing stops, server and its disks wiped at once, no grace period; prepaid servers always cancel at once). false = file a cancellation request instead."},
 		},
@@ -180,6 +189,11 @@ func apply(m *serverModel, s *client.Server) {
 	m.Currency = sp(s.Price.Currency)
 	m.DueDate = sp(s.DueDate)
 	m.IPv6Network = sp(s.IPv6)
+	if s.ExternalRef != nil {
+		m.ExternalRef = types.StringValue(*s.ExternalRef)
+	} else {
+		m.ExternalRef = types.StringValue("")
+	}
 	if s.Live != nil {
 		m.PowerState = types.StringValue(s.Live.PowerState)
 		m.Cores = types.Int64Value(s.Live.Cores)
@@ -227,6 +241,9 @@ func (r *serverResource) Create(ctx context.Context, req resource.CreateRequest,
 	if !m.ProjectID.IsNull() && !m.ProjectID.IsUnknown() {
 		in.ProjectID = m.ProjectID.ValueInt64()
 	}
+	if !m.ExternalRef.IsNull() && !m.ExternalRef.IsUnknown() {
+		in.ExternalRef = m.ExternalRef.ValueString()
+	}
 	if in.ProductID == 0 && ((in.Plan == "" && in.ServerType == "") || (in.Region == "" && in.Location == "")) {
 		resp.Diagnostics.AddError("Missing product", "Set product_id, or both plan and region.")
 		return
@@ -261,6 +278,7 @@ func (r *serverResource) Create(ctx context.Context, req resource.CreateRequest,
 		return
 	}
 	id := res.Server.ID
+	wantRef := m.ExternalRef
 	// Persist the id right away so a timeout never leaves an untracked paid server.
 	partial := m
 	apply(&partial, res.Server)
@@ -290,10 +308,34 @@ func (r *serverResource) Create(ctx context.Context, req resource.CreateRequest,
 		}
 	}
 	apply(&m, s)
+	r.keepExternalRef(ctx, id, wantRef, &m, &resp.Diagnostics)
 	if m.ProjectID, err = syncProject(ctx, r.pd.c, id, m.ProjectID); err != nil {
 		resp.Diagnostics.AddError("Setting the server project failed", err.Error())
 	}
 	resp.Diagnostics.Append(resp.State.Set(ctx, &m)...)
+}
+
+// keepExternalRef makes the state after create hold the configured external_ref. The API attaches the
+// reference with the order and returns it in the order answer and in every read (also while inprocess,
+// checked on the live API 2.48.0). Should a read still come back without it, the reference is set once
+// more with PUT; if that fails too the configured value is kept in state with a warning, so Terraform
+// never stops with "inconsistent result" and the next plan shows the difference to fix.
+func (r *serverResource) keepExternalRef(ctx context.Context, id int64, want types.String, m *serverModel, diags *diag.Diagnostics) {
+	if want.IsNull() || want.IsUnknown() || want.ValueString() == "" || m.ExternalRef.ValueString() == want.ValueString() {
+		return
+	}
+	x, err := r.pd.c.SetServiceExternalRef(ctx, id, want.ValueString())
+	if err == nil && x.ExternalRef != nil && *x.ExternalRef == want.ValueString() {
+		m.ExternalRef = want
+		return
+	}
+	msg := "the API did not return it"
+	if err != nil {
+		msg = err.Error()
+	}
+	diags.AddWarning("external_ref not confirmed",
+		fmt.Sprintf("Server %d was created, but external_ref %q could not be confirmed (%s). Run terraform apply again to set it.", id, want.ValueString(), msg))
+	m.ExternalRef = want
 }
 
 func (r *serverResource) setPower(ctx context.Context, id int64, want string) (*client.Server, error) {
@@ -366,6 +408,21 @@ func (r *serverResource) Update(ctx context.Context, req resource.UpdateRequest,
 			return
 		}
 	}
+	if !plan.ExternalRef.IsUnknown() && !plan.ExternalRef.IsNull() && plan.ExternalRef.ValueString() != state.ExternalRef.ValueString() {
+		if ref := plan.ExternalRef.ValueString(); ref == "" {
+			err = r.pd.c.DeleteServiceExternalRef(ctx, id)
+		} else {
+			_, err = r.pd.c.SetServiceExternalRef(ctx, id, ref)
+		}
+		if err != nil {
+			resp.Diagnostics.AddError("Setting external_ref failed", err.Error())
+			return
+		}
+		if s, err = r.pd.c.Server(ctx, id); err != nil {
+			resp.Diagnostics.AddError("Reading server failed", err.Error())
+			return
+		}
+	}
 	if want := plan.PowerState.ValueString(); !plan.PowerState.IsUnknown() && want != "" && (s.Live == nil || s.Live.PowerState != want) {
 		if s, err = r.setPower(ctx, id, want); err != nil {
 			resp.Diagnostics.AddError("Setting power state failed", err.Error())
@@ -393,12 +450,25 @@ func (r *serverResource) Delete(ctx context.Context, req resource.DeleteRequest,
 }
 
 func (r *serverResource) ImportState(ctx context.Context, req resource.ImportStateRequest, resp *resource.ImportStateResponse) {
-	if _, err := strconv.ParseInt(req.ID, 10, 64); err != nil {
-		resp.Diagnostics.AddError("Invalid import id", "Use the numeric server id, e.g. terraform import gyro_server.web 47466")
+	sid, x, err := importServiceRef(ctx, r.pd, req.ID)
+	if err != nil {
+		resp.Diagnostics.AddError("Invalid import id", err.Error()+" Use the numeric server id or ref/<external_ref>, e.g. terraform import gyro_server.web 47466 or terraform import gyro_server.web ref/crm-1042")
 		return
 	}
-	resource.ImportStatePassthroughID(ctx, path.Root("id"), req, resp)
+	if x != nil && !importableServerLine(x) {
+		resp.Diagnostics.AddError("Not a cloud server",
+			fmt.Sprintf("external_ref %q belongs to service %d of type %q (product line %q), not to a cloud server. "+
+				"gyro_server imports only cloud servers; manage the reference of another service with gyro_service_external_ref.", x.ExternalRef, x.ServiceID, x.Type, x.ProductLine))
+		return
+	}
+	resp.Diagnostics.Append(resp.State.SetAttribute(ctx, path.Root("id"), strconv.FormatInt(sid, 10))...)
 	resp.Diagnostics.Append(resp.State.SetAttribute(ctx, path.Root("confirm_order"), true)...)
 	resp.Diagnostics.Append(resp.State.SetAttribute(ctx, path.Root("delete_immediately"), true)...)
 	resp.Diagnostics.Append(resp.State.SetAttribute(ctx, path.Root("ssh_key_ids"), types.ListNull(types.Int64Type))...)
+}
+
+// importableServerLine: gyro_server manages cloud servers (GET /cloud/servers: service type server,
+// product line cloud_server or vds). Other services (storage, containers, dedicated servers ...) are refused on import.
+func importableServerLine(x *client.ExternalRefMatch) bool {
+	return x.Type == "server" && (x.ProductLine == "cloud_server" || x.ProductLine == "vds")
 }

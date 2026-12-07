@@ -84,16 +84,24 @@ type typedState struct {
 
 // API is safe for concurrent use.
 type API struct {
-	T         typedState
-	hooks     map[int64]*webhook
-	customers map[int64]*customer
-	subkeys   map[int64]*subkey
-	nextObj   int64
-	Resellers map[int64]bool
-	mu        sync.Mutex
-	Tokens    map[string]int64  // token -> owner
-	Balance   map[int64]float64 // owner -> TRY
-	servers   map[int64]*server
+	T           typedState
+	hooks       map[int64]*webhook
+	customers   map[int64]*customer
+	subkeys     map[int64]*subkey
+	nextObj     int64
+	Resellers   map[int64]bool
+	mu          sync.Mutex
+	Tokens      map[string]int64  // token -> owner
+	Balance     map[int64]float64 // owner -> TRY
+	servers     map[int64]*server
+	extRefs     map[int64]string          // service id -> external_ref (API 2.48.0, extref.go)
+	foreignRefs map[string]map[string]any // external_ref -> lookup answer of a non-server service (extref.go)
+	// ExtRefCreateIgnored: the order does not attach external_ref (simulates an API that returns no ref after create).
+	ExtRefCreateIgnored bool
+	// ExtRefPutFails: PUT cloud/services/{id}/external_ref answers 500.
+	ExtRefPutFails bool
+	// ListCalls counts GET cloud/services?external_ref= requests.
+	ListCalls int
 	fw        map[int64]map[string]any  // server -> network firewall policy (GyroAPI 2.8.0)
 	sgs       map[string]map[string]any // security groups (GyroAPI 2.9.0)
 	sgOwner   map[string]int64
@@ -130,6 +138,8 @@ func New() *API {
 		Tokens:         map[string]int64{"wck_testA": 1, "wck_testB": 2},
 		Balance:        map[int64]float64{1: 5000, 2: 0},
 		servers:        map[int64]*server{},
+		extRefs:        map[int64]string{},
+		foreignRefs:    map[string]map[string]any{},
 		keys:           map[int64]*key{},
 		idem:           map[string]idem{},
 		nextSrv:        1000,
@@ -203,6 +213,7 @@ func (a *API) srvJSON(s *server, live bool) map[string]any {
 		"plan": s.Plan, "region": s.Reg, "server_type": s.Type, "location": s.Loc, "ipv4": nil, "ipv6": nil, "provisioned": s.Status == "active" || s.Status == "cancelled",
 		"cycle": s.Cycle, "price": map[string]any{"amount": 553.49, "currency": "TRY"}, "auto_renew": s.AutoRenew,
 		"created_at": "2026-11-09T01:10:44+03:00", "due_date": "2026-12-09", "cancellation": nil}
+	out["external_ref"] = a.extRefVal(s.ID)
 	if s.Cancel != "" {
 		out["cancellation"] = s.Cancel
 	}
@@ -266,6 +277,12 @@ func (a *API) ServeHTTP(w http.ResponseWriter, r *http.Request) {
 		return n
 	}
 	m := r.Method
+	if a.extRefList(w, r, m, seg, owner) { // GET cloud/services?external_ref= (extref.go)
+		return
+	}
+	if a.extRefRoute(w, m, seg, owner, body, id) { // API 2.48.0 external_ref (extref.go)
+		return
+	}
 	if seg[0] == "cloud" && a.templates(w, r, m, seg, owner, body, id) { // GyroAPI 2.15.0 custom templates (templates.go)
 		return
 	}
@@ -512,6 +529,9 @@ func (a *API) create(w http.ResponseWriter, r *http.Request, owner int64, body m
 			}
 		}
 	}
+	if a.extRefCreateCheck(w, owner, body) { // API 2.48.0: 409/422 before the order
+		return
+	}
 	price := prod["prices"].([]map[string]any)[0]["amount"].(float64) * 1.2
 	quote := map[string]any{"product_id": prod["id"], "cycle": "monthly", "total": map[string]any{"amount": price, "currency": "TRY"}}
 	if body["dry_run"] == true {
@@ -540,6 +560,7 @@ func (a *API) create(w http.ResponseWriter, r *http.Request, owner int64, body m
 		Plan: prod["plan"].(string), Reg: prod["region"].(string),
 		Image: img, Hostname: host, Status: "inprocess", Power: "running", Polls: a.ProvisionPolls, Cycle: cycle}
 	a.servers[s.ID] = s
+	a.extRefFromBody(s.ID, body)
 	a.nextSrv++
 	resp := map[string]any{"data": map[string]any{"server": a.srvJSON(s, false), "order": map[string]any{"id": s.ID + 60000, "number": fmt.Sprint(s.ID + 60000), "status": "inprocess"},
 		"payment": map[string]any{"method": "balance", "status": "paid"}}}

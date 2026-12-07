@@ -106,6 +106,9 @@ func (c *Client) CreateServerFromTemplate(ctx context.Context, tplID int64, req 
 	if req.UserData != "" {
 		body["user_data"] = req.UserData
 	}
+	if req.ExternalRef != "" { // API 2.48.0
+		body["external_ref"] = req.ExternalRef
+	}
 	if req.DryRun {
 		body["dry_run"] = true
 		idemKey = ""

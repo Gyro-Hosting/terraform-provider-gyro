@@ -51,7 +51,7 @@ resource "gyro_container_service" "web" {
 - `overwrite` (Boolean) Replace an existing name:tag in the registry (otherwise creation fails with image_exists).
 - `password` (String, Sensitive) Private source: token / password (used only for the copy, never stored by Gyro).
 - `repo` (String) Target name under your registry prefix (lowercase, max 3 levels). Default: last part of the source name.
-- `tag` (String) Target tag. Default: the source tag (latest for a digest).
+- `tag` (String) Target tag. Default: the source tag; for a digest the tag written next to it (repo:tag@sha256:...), otherwise sha256-<first 12 hex>.
 - `username` (String) Private source: username (used only for the copy).
 
 ### Read-Only

@@ -68,7 +68,7 @@ func (r *serverResource) Schema(_ context.Context, _ resource.SchemaRequest, res
 	resp.Schema = schema.Schema{
 		Description: "A Gyro cloud server. Creating one places an order that is paid from the account balance " +
 			"(confirm_order must be true). Pick the product with product_id, or with plan + region (see gyro_products and gyro_locations). " +
-			"Destroying it cancels the service (see delete_immediately); the machine and its data are wiped after the grace period.",
+			"Destroying it cancels the service (see delete_immediately); the machine and its data are wiped at once (no grace period).",
 		Attributes: map[string]schema.Attribute{
 			"id": str("Server id (service id in the client area)."),
 			"product_id": schema.Int64Attribute{Optional: true, Computed: true,
@@ -117,7 +117,7 @@ func (r *serverResource) Schema(_ context.Context, _ resource.SchemaRequest, res
 			"due_date":     schema.StringAttribute{Computed: true},
 			"project_id":   projectIDSchema("server"),
 			"delete_immediately": schema.BoolAttribute{Optional: true, Computed: true, Default: booldefault.StaticBool(true),
-				Description: "destroy cancels at once (default; billing stops, server powered off and wiped after the grace period). false = file a cancellation request instead."},
+				Description: "destroy cancels at once (default; billing stops, server and its disks wiped at once, no grace period; prepaid servers always cancel at once). false = file a cancellation request instead."},
 		},
 	}
 }

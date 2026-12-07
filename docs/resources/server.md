@@ -3,12 +3,12 @@
 page_title: "gyro_server Resource - gyro"
 subcategory: ""
 description: |-
-  A Gyro cloud server. Creating one places an order that is paid from the account balance (confirm_order must be true). Pick the product with product_id, or with plan + region (see gyro_products and gyro_locations). Destroying it cancels the service (see delete_immediately); the machine and its data are wiped after the grace period.
+  A Gyro cloud server. Creating one places an order that is paid from the account balance (confirm_order must be true). Pick the product with product_id, or with plan + region (see gyro_products and gyro_locations). Destroying it cancels the service (see delete_immediately); the machine and its data are wiped at once (no grace period).
 ---
 
 # gyro_server (Resource)
 
-A Gyro cloud server. Creating one places an order that is paid from the account balance (confirm_order must be true). Pick the product with product_id, or with plan + region (see gyro_products and gyro_locations). Destroying it cancels the service (see delete_immediately); the machine and its data are wiped after the grace period.
+A Gyro cloud server. Creating one places an order that is paid from the account balance (confirm_order must be true). Pick the product with product_id, or with plan + region (see gyro_products and gyro_locations). Destroying it cancels the service (see delete_immediately); the machine and its data are wiped at once (no grace period).
 
 ## Example Usage
 
@@ -53,7 +53,7 @@ output "web_ipv4" {
 
 - `auto_renew` (Boolean) Renew automatically from the account's payment source.
 - `cycle` (String) Billing cycle: monthly (default), quarterly, semiannually, annually (Turkey VDS plans: monthly, semiannually, annually, biennially; the API answers 422 `cycle_invalid` with the allowed list). Ignored for prepaid products (billed hourly from the account balance, e.g. the Gyro Cloud Istanbul plans in tr-ist-1).
-- `delete_immediately` (Boolean) destroy cancels at once (default; billing stops, server powered off and wiped after the grace period). false = file a cancellation request instead.
+- `delete_immediately` (Boolean) destroy cancels at once (default; billing stops, server and its disks wiped at once, no grace period; prepaid servers always cancel at once). false = file a cancellation request instead.
 - `hostname` (String) Host name. Changes are applied in place (must be a FQDN when renaming).
 - `location` (String, Deprecated) Deprecated: legacy location code, kept so existing configurations and state keep working. Use region.
 - `plan` (String) Plan name from gyro_products, e.g. standart-2-4. Use together with region. Changing it here REPLACES the server (a new server; the old one and its data are deleted). To keep the data, change the plan in place first (`gyro service resize <id> --plan ...` / POST /cloud/services/{id}/resize: tr-ist-1 keeps the disk and all data, the disk only grows, the server restarts only when needed - about 12 s), then set the new plan here; Terraform then sees no change.

@@ -103,7 +103,7 @@ func (r *lbResource) Schema(_ context.Context, _ resource.SchemaRequest, resp *r
 	resp.Schema = schema.Schema{
 		Description: "A Gyro Cloud load balancer (managed L4/L7, EU regions). Creating one places an order paid from the account balance " +
 			"(confirm_order must be true). services and targets are authoritative when set: anything else on the load balancer is removed; leave them unset to manage them elsewhere (panel, CLI). " +
-			"Destroying cancels the service; traffic stops at once and the load balancer is destroyed after the grace period.",
+			"Destroying cancels the service; traffic stops at once and the load balancer is deleted at once (no grace period).",
 		Attributes: map[string]schema.Attribute{
 			"id": str("Load balancer id (service id in the client area)."),
 			"size": schema.StringAttribute{Required: true, Description: "small, medium or large (see GET /cloud/load-balancer-types). Changing it replaces the load balancer.",

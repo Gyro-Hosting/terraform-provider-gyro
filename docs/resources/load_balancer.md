@@ -3,12 +3,12 @@
 page_title: "gyro_load_balancer Resource - gyro"
 subcategory: ""
 description: |-
-  A Gyro Cloud load balancer (managed L4/L7, EU regions). Creating one places an order paid from the account balance (confirm_order must be true). services and targets are authoritative when set: anything else on the load balancer is removed; leave them unset to manage them elsewhere (panel, CLI). Destroying cancels the service; traffic stops at once and the load balancer is destroyed after the grace period.
+  A Gyro Cloud load balancer (managed L4/L7, EU regions). Creating one places an order paid from the account balance (confirm_order must be true). services and targets are authoritative when set: anything else on the load balancer is removed; leave them unset to manage them elsewhere (panel, CLI). Destroying cancels the service; traffic stops at once and the load balancer is deleted at once (no grace period).
 ---
 
 # gyro_load_balancer (Resource)
 
-A Gyro Cloud load balancer (managed L4/L7, EU regions). Creating one places an order paid from the account balance (confirm_order must be true). services and targets are authoritative when set: anything else on the load balancer is removed; leave them unset to manage them elsewhere (panel, CLI). Destroying cancels the service; traffic stops at once and the load balancer is destroyed after the grace period.
+A Gyro Cloud load balancer (managed L4/L7, EU regions). Creating one places an order paid from the account balance (confirm_order must be true). services and targets are authoritative when set: anything else on the load balancer is removed; leave them unset to manage them elsewhere (panel, CLI). Destroying cancels the service; traffic stops at once and the load balancer is deleted at once (no grace period).
 
 ## Example Usage
 

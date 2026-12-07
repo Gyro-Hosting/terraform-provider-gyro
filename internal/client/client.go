@@ -542,8 +542,8 @@ func (c *Client) UpdateServer(ctx context.Context, id int64, fields map[string]a
 	return &s, err
 }
 
-// DeleteServer cancels a server. immediate=true cancels now (billing stops, powered off, destroyed after the
-// grace period); false files a cancellation request processed by the panel automation.
+// DeleteServer cancels a server. immediate=true cancels now (billing stops, powered off, deleted at once
+// with no grace period); false files a cancellation request processed by the panel automation.
 func (c *Client) DeleteServer(ctx context.Context, id int64, immediate bool) error {
 	q := url.Values{"confirm": {"true"}}
 	if immediate {

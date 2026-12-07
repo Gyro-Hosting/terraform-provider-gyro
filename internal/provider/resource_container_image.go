@@ -74,7 +74,7 @@ func (r *containerImageResource) Schema(_ context.Context, _ resource.SchemaRequ
 			"repo": schema.StringAttribute{Optional: true, Computed: true, PlanModifiers: []planmodifier.String{stringplanmodifier.RequiresReplace(), stringplanmodifier.UseStateForUnknown()},
 				Description: "Target name under your registry prefix (lowercase, max 3 levels). Default: last part of the source name."},
 			"tag": schema.StringAttribute{Optional: true, Computed: true, PlanModifiers: []planmodifier.String{stringplanmodifier.RequiresReplace(), stringplanmodifier.UseStateForUnknown()},
-				Description: "Target tag. Default: the source tag (latest for a digest)."},
+				Description: "Target tag. Default: the source tag; for a digest the tag written next to it (repo:tag@sha256:...), otherwise sha256-<first 12 hex>."},
 			"username": schema.StringAttribute{Optional: true, Description: "Private source: username (used only for the copy)."},
 			"password": schema.StringAttribute{Optional: true, Sensitive: true, Description: "Private source: token / password (used only for the copy, never stored by Gyro)."},
 			"overwrite": schema.BoolAttribute{Optional: true, Computed: true, Default: booldefault.StaticBool(false),

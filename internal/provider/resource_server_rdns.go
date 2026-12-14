@@ -29,6 +29,7 @@ type serverRdnsModel struct {
 	Hostname types.String `tfsdk:"hostname"`
 	Status   types.String `tfsdk:"status"`
 	Default  types.Bool   `tfsdk:"default"`
+	Error    types.String `tfsdk:"error"`
 }
 
 type rdnsEntry struct {
@@ -36,6 +37,7 @@ type rdnsEntry struct {
 	Hostname *string `json:"hostname"`
 	Status   string  `json:"status"`
 	Default  bool    `json:"default"`
+	Error    *string `json:"error"`
 }
 
 func (r *serverRdnsResource) Metadata(_ context.Context, req resource.MetadataRequest, resp *resource.MetadataResponse) {
@@ -45,15 +47,17 @@ func (r *serverRdnsResource) Metadata(_ context.Context, req resource.MetadataRe
 func (r *serverRdnsResource) Schema(_ context.Context, _ resource.SchemaRequest, resp *resource.SchemaResponse) {
 	resp.Schema = schema.Schema{
 		Description: "Reverse DNS (PTR) record of one address of a server. In region tr-ist-1 (Gyro Bulut İstanbul) every address already has an " +
-			"automatic default PTR `<a-b-c-d>.ip.gyrohosting.com`; this resource replaces it with your own name (live within seconds, status active). " +
+			"automatic default PTR `<a-b-c-d>.ip.gyrohosting.com`; this resource replaces it with your own name. The change is published within a few minutes: status is pending until our name servers " +
+			"answer with the new name, then active; error (with a reason code in error) when it could not be published. " +
 			"Names under Gyro domains and protected brand names are refused. Destroy resets the address to the default.",
 		Attributes: map[string]schema.Attribute{
 			"id":        schema.StringAttribute{Computed: true, PlanModifiers: keep},
 			"server_id": schema.Int64Attribute{Required: true, PlanModifiers: replaceI, Description: "Server id."},
 			"ip":        schema.StringAttribute{Required: true, PlanModifiers: replaceS, Description: "An address of this server."},
 			"hostname":  schema.StringAttribute{Required: true, Description: "Fully qualified host name for the PTR record, e.g. mail.example.com."},
-			"status":    schema.StringAttribute{Computed: true, Description: "tr-ist-1: none | pending | active | rejected (empty in other regions)."},
+			"status":    schema.StringAttribute{Computed: true, Description: "tr-ist-1: none | pending | active | error (empty in other regions). pending = saved, waiting until our name servers answer with the name."},
 			"default":   schema.BoolAttribute{Computed: true, Description: "tr-ist-1: true when the address carries the automatic default name (the resource is then recreated)."},
+			"error":     schema.StringAttribute{Computed: true, Description: "tr-ist-1: reason code when status is error: hostname_reserved, invalid_hostname, ip_not_allowed, rejected, not_visible, publish_failed or unknown; empty otherwise."},
 		},
 	}
 }
@@ -82,6 +86,10 @@ func (r *serverRdnsResource) apply(m *serverRdnsModel, e *rdnsEntry) {
 	}
 	m.Status = types.StringValue(e.Status)
 	m.Default = types.BoolValue(e.Default)
+	m.Error = types.StringValue("")
+	if e.Error != nil {
+		m.Error = types.StringValue(*e.Error)
+	}
 }
 
 func (r *serverRdnsResource) put(ctx context.Context, m *serverRdnsModel, host string, d interface{ AddError(string, string) }) bool {

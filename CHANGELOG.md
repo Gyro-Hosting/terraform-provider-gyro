@@ -1,3 +1,13 @@
+## 0.44.0 (2026-12-14)
+
+FEATURES:
+* `gyro_server_rdns`: new read-only `error` attribute (Gyro Public API 2.49.0): the reason code when `status` is `error`
+  (`hostname_reserved`, `invalid_hostname`, `ip_not_allowed`, `rejected`, `not_visible`, `publish_failed`, `unknown`), empty otherwise.
+
+NOTES:
+* `gyro_server_rdns.status` is now `none | pending | active | error` (tr-ist-1). A change is published within a few minutes:
+  `pending` until both of our name servers answer with the new name, then `active` (seen on the next refresh).
+
 ## 0.43.0 (2026-12-07)
 
 FEATURES:
